@@ -93,11 +93,11 @@ button.on{background:var(--ink);color:var(--bg)}
     <button class="sub" data-m="sub">－ 拿球</button>
   </div>
   <button id="fill">補零：關</button>
-  <button id="speed">速度：普通</button>
-  <button id="reset">🔄 重置</button>
-  <button id="peek">👁 隱藏數字</button>
-  <button id="quiz">🎯 出題</button>
-  <button id="setv">✏️ 設定</button>
+  <button id="speed">Speed：Normal</button>
+  <button id="reset">Reset</button>
+  <button id="peek">Hide number</button>
+  <button id="quiz">Practice</button>
+  <button id="setv">Setting number</button>
 </div>
 </div>
 
@@ -112,7 +112,7 @@ const PLACES=[
   {n:'千分位',e:'Thousandths',v:'0.001',u:1}
 ];
 const MAX=9999999;            // 以「千分之一」為單位的整數，避免小數誤差
-const SPEEDS=[['慢',1500],['普通',900],['快',450]];
+const SPEEDS=[['Slow',1500],['Normal',900],['Fast',450]];
 let T=0, mode='add', target=null, fill=false, busy=false, run=0, spIdx=1;
 let disp=[0,0,0,0,0,0,0];     // 畫面上每個通道目前的球數（動畫時可暫時是 10）
 
@@ -284,7 +284,7 @@ $('fill').addEventListener('click',()=>{
 });
 $('speed').addEventListener('click',()=>{
   spIdx=(spIdx+1)%SPEEDS.length;
-  $('speed').textContent='速度：'+SPEEDS[spIdx][0];
+  $('speed').textContent='Speed：'+SPEEDS[spIdx][0];
 });
 $('reset').addEventListener('click',()=>{stopAll();T=0;target=null;$('target').hidden=true;$('num').classList.remove('hide');$('peek').classList.remove('on');say('已重置為 0');refresh();});
 $('peek').addEventListener('click',()=>{const h=$('num').classList.toggle('hide');$('peek').classList.toggle('on',h);});
