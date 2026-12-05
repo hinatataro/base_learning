@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>任意進位球球機（2～16 進位）</title>
+<style>
+:root{
+  --bg:#f6f4ef; --card:#ffffff; --ink:#26303b; --muted:#6b7683; --line:#d9d4c7;
+  --c0:#c0392b; --c1:#e67e22; --c2:#d4a017; --c3:#2e9d5b;
+  --c4:#2a7fc4; --c5:#6a5acd; --c6:#b0489c;
+  --add:#2e9d5b; --sub:#c0392b; --warn:#e03a2f; --pad:#e67e22;
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#171b21; --card:#222831; --ink:#eef1f4; --muted:#9aa5b1; --line:#3a4350;}
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;overflow:hidden}
+body{background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;-webkit-tap-highlight-color:transparent}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.app{height:100vh;height:100dvh;max-width:900px;margin:0 auto;display:flex;flex-direction:column;gap:6px;padding:8px 10px calc(8px + env(safe-area-inset-bottom))}
+</style>
+
+<style>
+.top{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px 10px 6px;text-align:center;flex:none}
+.num{font-size:clamp(26px,6.4vh,42px);font-weight:700;letter-spacing:1px;font-variant-numeric:tabular-nums;line-height:1.15}
+.num sub{font-size:.42em;font-weight:600;color:var(--muted);letter-spacing:0}
+.num .pad{color:var(--pad);text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px}
+.dec{font-size:clamp(12px,1.9vh,15px);color:var(--ink);min-height:1.4em;line-height:1.4}
+.dec b{color:var(--c4)}
+.baserow{display:flex;gap:6px;justify-content:center;align-items:center;flex-wrap:wrap;margin:2px 0 2px;font-size:13px}
+.baserow select{font:inherit;font-size:14px;font-weight:700;padding:5px 8px;border-radius:9px;border:2px solid var(--c4);background:var(--card);color:var(--ink)}
+.chip{padding:5px 9px;font-size:12px}
+.msg{font-size:clamp(12px,1.9vh,15px);color:var(--muted);min-height:2.7em;line-height:1.35;display:flex;align-items:center;justify-content:center}
+.msg.hot{color:var(--warn);font-weight:700}
+.msg.good{color:var(--add);font-weight:700}
+</style>
+<div class="app" id="app">
+<div class="top">
+  <div class="num" id="num">0</div>
+  <div class="dec" id="dec"></div>
+  <div class="baserow">
+    <span>進位制</span>
+    <select id="base"></select>
+    <button class="chip" data-b="2" title="電腦">2</button>
+    <button class="chip" data-b="8">8</button>
+    <button class="chip" data-b="10" title="日常">10</button>
+    <button class="chip" data-b="16" title="記憶體">16</button>
+  </div>
+  <div class="msg" id="msg"></div>
+</div>
+
+<style>
+.board{flex:1 1 0;min-height:140px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) 12px repeat(3,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:5px}
+.col{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:4px 1px 4px;cursor:pointer;user-select:none;touch-action:manipulation;display:flex;flex-direction:column;min-height:0;min-width:0}
+.app.busy .col{cursor:progress}
+.col .zh{text-align:center;font-size:clamp(12px,3.3vw,17px);font-weight:700;color:var(--cc);white-space:nowrap;line-height:1.2}
+.col .val{text-align:center;font-size:clamp(8px,2.3vw,12px);color:var(--muted);line-height:1.2;margin-bottom:2px;white-space:nowrap;letter-spacing:-.3px}
+.stackwrap{flex:1 1 0;min-height:0;display:flex;justify-content:center}
+.stack{height:100%;position:relative;display:flex;flex-direction:column-reverse}
+.tubebg{position:absolute;left:0;right:0;bottom:0;border-radius:8px;background:color-mix(in srgb,var(--cc) 8%,transparent);border:2px solid color-mix(in srgb,var(--cc) 45%,transparent);pointer-events:none;transition:background .2s,border-color .2s}
+.col.ten .tubebg{background:color-mix(in srgb,var(--warn) 18%,transparent);border-color:var(--warn)}
+.slot{flex:1 1 0;min-height:0;container-type:size;display:flex;align-items:center;justify-content:center;position:relative}
+.ball{width:min(86cqw,86cqh);height:min(86cqw,86cqh);border-radius:50%;background:radial-gradient(circle at 32% 28%,#fff9 0,transparent 35%),var(--cc);box-shadow:0 1px 2px #0003}
+.ball.new{animation:drop .5s ease-out}
+.ball.over{box-shadow:0 0 0 2px var(--warn),0 0 10px var(--warn);animation:pulse .7s ease-in-out infinite alternate}
+.ball.new.over{animation:drop .5s ease-out,pulse .7s .5s ease-in-out infinite alternate}
+.ball.gone{animation:gone .7s ease-in forwards}
+.ball.lift{animation:lift .8s ease-out forwards}
+@keyframes drop{from{transform:translateY(-160%) scale(.6);opacity:0}to{transform:none;opacity:1}}
+@keyframes pulse{from{transform:scale(1)}to{transform:scale(1.12)}}
+@keyframes gone{to{transform:scale(.1);opacity:0}}
+@keyframes lift{0%{box-shadow:0 0 0 3px #f1c40f}60%{transform:translateY(-70%);opacity:1}100%{transform:translateY(-110%) scale(.3);opacity:0}}
+.digit{text-align:center;font-size:clamp(14px,3vh,22px);font-weight:700;margin-top:3px;color:var(--cc);font-variant-numeric:tabular-nums;line-height:1.1;border-radius:6px;white-space:nowrap}
+.digit small{font-size:.45em;font-weight:600;color:var(--muted)}
+.col.ten .digit{color:var(--warn)}
+.col.padcol .digit{background:color-mix(in srgb,var(--pad) 25%,transparent);color:var(--pad);outline:2px dashed var(--pad);outline-offset:-1px}
+.dot{font-size:clamp(24px,5vh,38px);font-weight:900;text-align:center;align-self:end;line-height:1;margin-bottom:2px}
+.col.shake{animation:shake .3s}
+@keyframes shake{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+</style>
+<div class="board" id="board"></div>
+
+<style>
+.tools{flex:none;display:flex;flex-wrap:wrap;gap:6px;justify-content:center;align-items:center}
+button{font:inherit;font-size:13px;padding:7px 10px;border-radius:9px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;touch-action:manipulation;white-space:nowrap}
+button:active{transform:scale(.96)}
+button.on{background:var(--ink);color:var(--bg)}
+button.chip.on{background:var(--c4);color:#fff;border-color:var(--c4)}
+.mode{display:flex;border-radius:10px;overflow:hidden;border:2px solid var(--line)}
+.mode button{border:0;border-radius:0;font-weight:700;padding:8px 16px;font-size:14px}
+.mode button.on.add{background:var(--add);color:#fff}
+.mode button.on.sub{background:var(--sub);color:#fff}
+#setrow{display:flex;gap:6px;justify-content:center;flex:none}
+#setrow input{font:inherit;font-size:16px;padding:6px 10px;border-radius:9px;border:1px solid var(--line);background:var(--card);color:var(--ink);width:140px;text-transform:uppercase}
+#setrow[hidden]{display:none}
+</style>
+<div id="setrow" hidden>
+  <input id="setin" autocapitalize="characters" autocomplete="off" placeholder="例如 1A.8">
+  <button id="setgo">確定</button>
+</div>
+<div class="tools">
+  <div class="mode" id="mode">
+    <button class="add on" data-m="add">＋ 放球</button>
+    <button class="sub" data-m="sub">－ 拿球</button>
+  </div>
+  <button id="fill">補零：關</button>
+  <button id="speed">Speed: Normal</button>
+  <button id="reset">Reset</button>
+  <button id="setv">Setting number</button>
+</div>
+</div>
+
+<script>
+const SUP={'0':'⁰','1':'¹','2':'²','3':'³','-1':'⁻¹','-2':'⁻²','-3':'⁻³'};
+const SPEEDS=[['Slow',1500],['Normal',900],['Fast',450]];
+const EXP=[3,2,1,0,-1,-2,-3];            // 7 個通道的次方
+let B=10, T=0, mode='add', fill=false, busy=false, run=0, spIdx=1;
+let disp=[0,0,0,0,0,0,0];                // 畫面上每個通道的球數（動畫時可暫時等於 B）
+
+const $=id=>document.getElementById(id);
+const board=$('board'), app=$('app');
+const cols=[];
+const unit=i=>Math.pow(B,6-i);           // 以 B^-3 為單位的整數，不會有浮點誤差
+const MAXV=()=>Math.pow(B,7)-1;
+const ds=n=>n.toString(B).toUpperCase(); // 某個數量在 B 進位的寫法
+const pw=i=>`${B}${SUP[EXP[i]]}`;
+const valText=i=>{const e=EXP[i];return e>=0?`=${Math.pow(B,e)}`:`=1/${Math.pow(B,-e)}`;};
+
+EXP.forEach((e,i)=>{
+  if(i===4){const d=document.createElement('div');d.className='dot';d.textContent='.';board.appendChild(d);}
+  const c=document.createElement('div');
+  c.className='col';c.style.setProperty('--cc',`var(--c${i})`);
+  c.innerHTML=`<div class="zh"></div><div class="val"></div><div class="stackwrap"><div class="stack"></div></div><div class="digit">0</div>`;
+  c.zh=c.querySelector('.zh');c.val=c.querySelector('.val');c.stack=c.querySelector('.stack');c.digitEl=c.querySelector('.digit');
+  c.addEventListener('click',()=>click(i));
+  board.appendChild(c);cols.push(c);
+});
+
+function buildCols(){
+  const pct=Math.round(100-(B-2)*(42/14));            // 進位越大，管子越細
+  cols.forEach((c,i)=>{
+    c.zh.textContent=pw(i);c.val.textContent=valText(i);
+    c.stack.style.width=pct+'%';
+    c.stack.innerHTML='<div class="tubebg"></div>';
+    c.tubebg=c.stack.firstChild;
+    c.tubebg.style.height=((B-1)/B*100)+'%';          // 只有前 B-1 格在管子裡，第 B 格在管子外
+    c.slots=[];
+    for(let s=0;s<B;s++){const sl=document.createElement('div');sl.className='slot';c.stack.appendChild(sl);c.slots.push(sl);}
+  });
+}
+
+const digitsOf=t=>EXP.map((_,i)=>Math.floor(t/unit(i))%B);
+function parts(t){
+  const B3=B*B*B, ip=Math.floor(t/B3), f=t%B3;
+  const fr=f.toString(B).toUpperCase().padStart(3,'0');
+  const trimmed=fr.replace(/0+$/,'');
+  return {ip:ip.toString(B).toUpperCase(),f,fr,trimmed,padLen:3-trimmed.length};
+}
+function fmtText(t){const p=parts(t);return fill?`${p.ip}.${p.fr}`:(p.trimmed?`${p.ip}.${p.trimmed}`:p.ip);}
+function fmtHTML(t){
+  const p=parts(t);
+  const body=fill?`${p.ip}.${p.trimmed}<span class="pad">${'0'.repeat(p.padLen)}</span>`:(p.trimmed?`${p.ip}.${p.trimmed}`:p.ip);
+  return `${body}<sub>(${B})</sub>`;
+}
+function decimalOf(t){                    // 換成十進位，用長除法得到精確結果
+  const B3=B*B*B, ip=Math.floor(t/B3);
+  let r=t%B3, out='', exact=true;
+  for(let k=0;r>0;k++){
+    if(k===8){exact=false;break;}
+    r*=10;out+=Math.floor(r/B3);r%=B3;
+  }
+  return {text:out?`${ip}.${out}`:`${ip}`,exact};
+}
+function say(t,cls=''){const m=$('msg');m.textContent=t;m.className='msg '+cls;}
+
+function render(fx={}){
+  const showPad=fill&&!busy;
+  const padLen=parts(T).padLen;
+  cols.forEach((c,i)=>{
+    const n=disp[i], f=fx[i]||{};
+    c.slots.forEach((s,k)=>{
+      if(k<n){
+        let cls='ball';
+        if(k===B-1)cls+=' over';
+        if(f.newFrom!==undefined&&k>=f.newFrom)cls+=' new';
+        if(f.gone)cls+=' gone';
+        if(f.lift&&k===n-1)cls+=' lift';
+        s.innerHTML=`<div class="${cls}"></div>`;
+      }else s.innerHTML='';
+    });
+    const main=n===B?String(n):ds(n);
+    c.digitEl.innerHTML=(n<B&&main!==String(n))?`<span style="font-size:.8em">${main}</span><small>=${n}</small>`:main;
+    c.classList.toggle('ten',n===B);
+    c.classList.toggle('padcol',showPad&&i>=7-padLen&&padLen>0);
+  });
+}
+function showNumber(){
+  $('num').innerHTML=fmtHTML(T);
+  if(B===10){$('dec').textContent='';return;}
+  const d=decimalOf(T);
+  $('dec').innerHTML=`換成十進位：<b>${d.text}${d.exact?'':'…'}</b>${d.exact?'':'（除不盡）'}`;
+}
+function refresh(){disp=digitsOf(T);render();showNumber();}
+
+const S=()=>SPEEDS[spIdx][1];
+const sleep=(ms,id)=>new Promise((res,rej)=>setTimeout(()=>id===run?res():rej('abort'),ms));
+function reject(i,text){
+  const c=cols[i];c.classList.remove('shake');void c.offsetWidth;c.classList.add('shake');
+  say(text,'hot');
+}
+
+async function click(i){
+  if(busy)return;
+  const u=unit(i), id=++run;
+  try{
+    if(mode==='add'){
+      if(T+u>MAXV())return reject(i,`已經到最大了（${ds(MAXV())}）！`);
+      busy=true;app.classList.add('busy');
+      await animateAdd(i,id);
+      T+=u;
+    }else{
+      if(T-u<0)return reject(i,`不夠拿了：現在的數字比 ${pw(i)} 還小喔`);
+      busy=true;app.classList.add('busy');
+      await animateSub(i,id);
+      T-=u;
+    }
+    busy=false;app.classList.remove('busy');
+    refresh();
+  }catch(e){if(e!=='abort')throw e;}
+}
+
+async function animateAdd(i,id){
+  let c=i;
+  disp[c]++;
+  render({[c]:{newFrom:disp[c]-1}});
+  if(disp[c]<B){say(`${pw(c)} 欄放入 1 顆（現在 ${disp[c]} 顆）`);await sleep(S()*.5,id);return;}
+  while(disp[c]===B){
+    say(`${pw(c)} 欄最多只能放 ${B-1} 顆，第 ${B} 顆放不下了！${B} 顆 = 左邊 ${pw(c-1)} 欄的 1 顆`,'hot');
+    await sleep(S()*1.6,id);
+    const l=c-1;
+    say(`① 先在 ${pw(l)} 欄放 1 顆（進位）`,'good');
+    disp[l]++;
+    render({[l]:{newFrom:disp[l]-1}});
+    await sleep(S()*1.3,id);
+    say(`② 再把 ${pw(c)} 欄的 ${B} 顆球拿掉（已經換成左邊的 1 顆了）`);
+    render({[c]:{gone:true}});
+    await sleep(S()*.9,id);
+    disp[c]=0;render();
+    await sleep(S()*.5,id);
+    c=l;
+  }
+  say('進位完成！','good');
+  await sleep(S()*.4,id);
+}
+
+async function animateSub(i,id){
+  if(disp[i]>0){
+    say(`${pw(i)} 欄拿走 1 顆`);
+    render({[i]:{lift:true}});
+    await sleep(S()*.9,id);
+    disp[i]--;render();
+    return;
+  }
+  let j=i-1;while(j>=0&&disp[j]===0)j--;
+  say(`${pw(i)} 欄沒有球可以拿，要向左邊借！`,'hot');
+  await sleep(S()*1.5,id);
+  for(let k=j;k<i;k++){
+    say(`① 從 ${pw(k)} 欄拿走 1 顆（借出去）`,'good');
+    render({[k]:{lift:true}});
+    await sleep(S()*1.2,id);
+    disp[k]--;render();
+    await sleep(S()*.3,id);
+    say(`② 這 1 顆換成 ${pw(k+1)} 欄的 ${B} 顆`,'hot');
+    disp[k+1]=B;
+    render({[k+1]:{newFrom:0}});
+    await sleep(S()*1.7,id);
+  }
+  say(`③ 現在 ${pw(i)} 欄有 ${B} 顆，拿走 1 顆，剩下 ${B-1} 顆`,'good');
+  render({[i]:{lift:true}});
+  await sleep(S()*1.1,id);
+  disp[i]=B-1;render();
+  await sleep(S()*.4,id);
+}
+function stopAll(){run++;busy=false;app.classList.remove('busy');}
+
+// 進位制選擇
+const sel=$('base');
+for(let b=2;b<=16;b++){const o=document.createElement('option');o.value=b;o.textContent=`${b} 進位`;sel.appendChild(o);}
+function setBase(b){
+  stopAll();
+  B=b;T=0;sel.value=b;
+  document.querySelectorAll('.chip').forEach(x=>x.classList.toggle('on',+x.dataset.b===b));
+  $('setin').placeholder='例如 '+(b>2?'1':'1')+ds(b-1)+'.1';
+  buildCols();refresh();
+  let t=`現在是 ${b} 進位：每個通道最多 ${b-1} 顆，放到第 ${b} 顆就要進位！`;
+  if(b>10)t+=` 數字不夠用，所以 A=10、B=11${b>12?'、C=12':''}${b>13?'、D=13':''}${b>14?'、E=14':''}${b>15?'、F=15':''}`;
+  const note={2:'電腦裡的 0 和 1 就是 2 進位。',8:'8 進位以前常用在電腦權限和編碼。',10:'這是我們日常生活用的 10 進位。',16:'記憶體位址和顏色代碼常用 16 進位。'}[b];
+  if(note)t=note+t;
+  say(t);
+}
+sel.addEventListener('change',()=>setBase(+sel.value));
+document.querySelectorAll('.chip').forEach(x=>x.addEventListener('click',()=>setBase(+x.dataset.b)));
+
+document.querySelectorAll('#mode button').forEach(b=>b.addEventListener('click',()=>{
+  mode=b.dataset.m;
+  document.querySelectorAll('#mode button').forEach(x=>x.classList.toggle('on',x===b));
+  if(!busy)say(mode==='add'?'放球模式：點通道放 1 顆':'拿球模式：點通道拿走 1 顆');
+}));
+$('fill').addEventListener('click',()=>{
+  fill=!fill;
+  $('fill').textContent='補零：'+(fill?'開':'關');
+  $('fill').classList.toggle('on',fill);
+  if(!busy){
+    const p=parts(T);
+    if(fill&&p.padLen>0)say(`後面 ${p.padLen} 個空桶子補上 0：${p.ip}${p.trimmed?'.'+p.trimmed:''} 和 ${fmtText(T)} 一樣大`,'good');
+    else if(fill)say('補零模式：小數固定顯示三位');
+    else say('省略模式：小數尾巴的 0 不寫');
+    render();showNumber();
+  }
+});
+$('speed').addEventListener('click',()=>{
+  spIdx=(spIdx+1)%SPEEDS.length;
+  $('speed').textContent='Speed: '+SPEEDS[spIdx][0];
+});
+$('reset').addEventListener('click',()=>{stopAll();T=0;say('已重置為 0');refresh();});
+$('setv').addEventListener('click',()=>{
+  $('setrow').hidden=!$('setrow').hidden;
+  if(!$('setrow').hidden)say(`請用 ${B} 進位輸入，每一位只能是 0 到 ${ds(B-1)}，小數點後最多 3 位`);
+});
+$('setgo').addEventListener('click',()=>{
+  const s=$('setin').value.trim().toUpperCase();
+  const m=s.match(/^([0-9A-Z]{1,4})(?:\.([0-9A-Z]{1,3}))?$/);
+  if(!m){say('格式不對：整數最多 4 位、小數最多 3 位，只能用數字和英文字母','hot');return;}
+  const bad=[...(m[1]+(m[2]||''))].find(ch=>parseInt(ch,36)>=B);
+  if(bad){say(`「${bad}」在 ${B} 進位不能用，每一位只能是 0 到 ${ds(B-1)}（滿 ${B} 就要進位）`,'hot');return;}
+  stopAll();
+  T=parseInt(m[1],B)*B*B*B+parseInt((m[2]||'').padEnd(3,'0'),B);
+  say(`已設定為 ${fmtText(T)}（${B} 進位）`);refresh();
+});
+setBase(10);
+</script>
+</body>
+</html>
