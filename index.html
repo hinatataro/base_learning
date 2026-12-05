@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>十進位小數球球機</title>
+<style>
+:root{
+  --bg:#f6f4ef; --card:#ffffff; --ink:#26303b; --muted:#6b7683; --line:#d9d4c7;
+  --c0:#c0392b; --c1:#e67e22; --c2:#d4a017; --c3:#2e9d5b;
+  --c4:#2a7fc4; --c5:#6a5acd; --c6:#b0489c;
+  --add:#2e9d5b; --sub:#c0392b;
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#171b21; --card:#222831; --ink:#eef1f4; --muted:#9aa5b1; --line:#3a4350;}
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;-webkit-tap-highlight-color:transparent}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.wrap{max-width:760px;margin:0 auto;padding:14px 12px 28px}
+h1{font-size:20px;margin:4px 0 12px;text-align:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>🔵 十進位小數球球機</h1>
+
+<style>
+.display{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;text-align:center}
+.num{font-size:44px;font-weight:700;letter-spacing:1px;font-variant-numeric:tabular-nums;min-height:54px}
+.num.hide{filter:blur(12px);user-select:none}
+.msg{min-height:22px;font-size:14px;color:var(--muted);margin-top:2px}
+.target{font-size:15px;margin-top:4px;color:var(--ink)}
+.target b{font-size:20px}
+</style>
+<div class="display">
+  <div class="num" id="num">0</div>
+  <div class="msg" id="msg">點一下通道放一顆球，滿 10 顆就會進位！</div>
+  <div class="target" id="target" hidden></div>
+</div>
+
+<style>
+.board{display:grid;grid-template-columns:repeat(4,1fr) 14px repeat(3,1fr);gap:6px;margin:12px 0;align-items:end}
+.col{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 4px 8px;cursor:pointer;user-select:none;touch-action:manipulation;transition:transform .08s}
+.col:active{transform:scale(.97)}
+.col .name{text-align:center;font-size:13px;font-weight:700;color:var(--cc)}
+.col .val{text-align:center;font-size:11px;color:var(--muted);margin-bottom:4px}
+.tube{display:flex;flex-direction:column-reverse;gap:3px;padding:4px;border-radius:8px;background:color-mix(in srgb,var(--cc) 8%,transparent);border:2px solid color-mix(in srgb,var(--cc) 45%,transparent);aspect-ratio:1/10.2;justify-content:flex-start}
+.slot{flex:1 1 0;min-height:0;display:flex;align-items:center;justify-content:center}
+.ball{width:100%;max-width:100%;aspect-ratio:1;height:auto;max-height:100%;border-radius:50%;background:radial-gradient(circle at 32% 28%,#fff9 0,transparent 35%),var(--cc);box-shadow:0 1px 2px #0003}
+.ball.new{animation:drop .28s ease-out}
+@keyframes drop{from{transform:translateY(-140%) scale(.6);opacity:0}to{transform:none;opacity:1}}
+.col.flash .tube{animation:flash .5s}
+@keyframes flash{0%{background:color-mix(in srgb,var(--cc) 55%,transparent)}100%{}}
+.col.full .tube{border-style:dashed}
+.digit{text-align:center;font-size:22px;font-weight:700;margin-top:6px;color:var(--cc);font-variant-numeric:tabular-nums}
+.dot{font-size:34px;font-weight:900;text-align:center;align-self:center;padding-bottom:30px}
+.col.shake{animation:shake .3s}
+@keyframes shake{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+</style>
+<div class="board" id="board"></div>
+
+<style>
+.bar{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+button{font:inherit;font-size:15px;padding:10px 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;touch-action:manipulation}
+button:active{transform:scale(.96)}
+.mode{display:flex;border-radius:12px;overflow:hidden;border:2px solid var(--line);margin:0 auto 10px;width:max-content;max-width:100%}
+.mode button{border:0;border-radius:0;font-weight:700;padding:12px 22px;background:var(--card)}
+.mode button.on.add{background:var(--add);color:#fff}
+.mode button.on.sub{background:var(--sub);color:#fff}
+.hint{font-size:13px;color:var(--muted);text-align:center;margin-top:14px;line-height:1.6}
+.ok{color:var(--add);font-weight:700}
+</style>
+<div class="mode" id="mode">
+  <button class="add on" data-m="add">＋ 放球</button>
+  <button class="sub" data-m="sub">－ 拿球</button>
+</div>
+<div class="bar">
+  <button id="reset">🔄 全部重置</button>
+  <button id="peek">👁 隱藏／顯示數字</button>
+  <button id="quiz">🎯 出題</button>
+  <button id="setv">✏️ 直接設定數字</button>
+</div>
+<div class="bar" id="setrow" hidden style="margin-top:8px">
+  <input id="setin" inputmode="decimal" placeholder="例如 12.345" style="font:inherit;font-size:16px;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);width:150px">
+  <button id="setgo">確定</button>
+</div>
+<div class="hint">
+  「＋」每點一次放 1 顆；某一位已有 9 顆再點，9 顆會消失，並在左邊一位多 1 顆。<br>
+  「－」每點一次拿 1 顆；那一位沒球時，會向左邊借 1 顆，換成 10 顆（現場剩 9 顆）。<br>
+  每一位都可以直接點，不必從個位開始。
+</div>
+</div>
+
+<script>
+// 以「千分之一」為單位的整數儲存，避免小數誤差
+const PLACES=[
+  {n:'千位',v:'1000',u:1000000},{n:'百位',v:'100',u:100000},
+  {n:'十位',v:'10',u:10000},{n:'個位',v:'1',u:1000},
+  {n:'十分位',v:'0.1',u:100},{n:'百分位',v:'0.01',u:10},{n:'千分位',v:'0.001',u:1}
+];
+const MAX=9999999;
+let T=0, mode='add', target=null;
+
+const $=id=>document.getElementById(id);
+const board=$('board');
+const cols=[];
+PLACES.forEach((p,i)=>{
+  if(i===4){const d=document.createElement('div');d.className='dot';d.textContent='.';board.appendChild(d);}
+  const c=document.createElement('div');
+  c.className='col';c.style.setProperty('--cc',`var(--c${i})`);
+  c.innerHTML=`<div class="name">${p.n}</div><div class="val">×${p.v}</div><div class="tube"></div><div class="digit">0</div>`;
+  const tube=c.querySelector('.tube');
+  for(let s=0;s<9;s++){const sl=document.createElement('div');sl.className='slot';tube.appendChild(sl);}
+  c.addEventListener('click',()=>click(i));
+  board.appendChild(c);cols.push(c);
+});
+
+const digitsOf=t=>PLACES.map(p=>Math.floor(t/p.u)%10);
+function fmt(t){
+  const ip=Math.floor(t/1000), fp=String(t%1000).padStart(3,'0').replace(/0+$/,'');
+  return fp?`${ip}.${fp}`:`${ip}`;
+}
+
+function click(i){
+  const u=PLACES[i].u, old=T, od=digitsOf(old);
+  let msg='';
+  if(mode==='add'){
+    if(T+u>MAX){cols[0].classList.add('shake');setTimeout(()=>cols[0].classList.remove('shake'),300);
+      $('msg').textContent='已經到最大了（9999.999）！';return;}
+    T+=u;
+    const nd=digitsOf(T);
+    // 找出發生進位的位數
+    const carried=[];for(let k=i;k>=0&&od[k]===9&&nd[k]===0;k--)carried.push(k);
+    if(carried.length){
+      const top=carried[carried.length-1];
+      msg=carried.map(k=>`${PLACES[k].n}滿 10 顆`).join('、')+` → 清空，換成${PLACES[top-1].n}的 1 顆 🎉`;
+    } else msg=`${PLACES[i].n}放入 1 顆`;
+  }else{
+    if(T-u<0){$('msg').textContent=`不夠拿了：${fmt(T)} 比 ${PLACES[i].v} 還小喔`;return;}
+    T-=u;
+    const nd=digitsOf(T);
+    const borrowed=[];for(let k=i;k>=0&&od[k]===0;k--)borrowed.push(k);
+    if(borrowed.length){
+      const src=borrowed[borrowed.length-1]-1;
+      msg=`${PLACES[i].n}沒球了 → 向${PLACES[src].n}借 1 顆，換成 10 顆，再拿走 1 顆（剩 9 顆）`;
+    } else msg=`${PLACES[i].n}拿走 1 顆`;
+  }
+  $('msg').textContent=msg;
+  render(od);
+}
+
+function render(od){
+  const nd=digitsOf(T);
+  cols.forEach((c,i)=>{
+    const slots=c.querySelectorAll('.slot');
+    slots.forEach((s,k)=>{
+      const has=k<nd[i];
+      const had=od?k<od[i]:false;
+      s.innerHTML=has?`<div class="ball${(od&&!had)?' new':''}"></div>`:'';
+    });
+    c.querySelector('.digit').textContent=nd[i];
+    c.classList.toggle('full',nd[i]===9);
+    if(od&&od[i]!==nd[i]&&Math.abs(od[i]-nd[i])>1){c.classList.remove('flash');void c.offsetWidth;c.classList.add('flash');}
+  });
+  $('num').textContent=fmt(T);
+  if(target!==null){
+    if(T===target){$('target').innerHTML=`<span class="ok">✅ 答對了！${fmt(target)}</span>`;}
+    else $('target').innerHTML=`🎯 請放出 <b>${fmt(target)}</b>`;
+  }
+}
+
+document.querySelectorAll('#mode button').forEach(b=>b.addEventListener('click',()=>{
+  mode=b.dataset.m;
+  document.querySelectorAll('#mode button').forEach(x=>x.classList.toggle('on',x===b));
+  $('msg').textContent=mode==='add'?'放球模式：點通道放 1 顆':'拿球模式：點通道拿走 1 顆';
+}));
+$('reset').addEventListener('click',()=>{const od=digitsOf(T);T=0;$('msg').textContent='已重置為 0';render(od);});
+$('peek').addEventListener('click',()=>$('num').classList.toggle('hide'));
+$('quiz').addEventListener('click',()=>{
+  // 隨機題目：最多到百分位，含小數
+  const intp=Math.floor(Math.random()*100), fr=Math.floor(Math.random()*100);
+  target=intp*1000+fr*10;
+  if(target===0)target=1500;
+  $('target').hidden=false;
+  $('num').classList.add('hide');
+  $('msg').textContent='出題中：數字已隱藏，請用球球排出題目的數！（可按「隱藏／顯示數字」偷看）';
+  const od=digitsOf(T);T=0;render(od);
+});
+$('setv').addEventListener('click',()=>{$('setrow').hidden=!$('setrow').hidden;});
+$('setgo').addEventListener('click',()=>{
+  const s=$('setin').value.trim();
+  if(!/^\d{1,4}(\.\d{1,3})?$/.test(s)){$('msg').textContent='請輸入 0 ~ 9999.999 的數字，小數最多 3 位';return;}
+  const [a,b='']=s.split('.');
+  const od=digitsOf(T);
+  T=parseInt(a,10)*1000+parseInt(b.padEnd(3,'0'),10);
+  $('msg').textContent=`已設定為 ${fmt(T)}`;render(od);
+});
+render(null);
+</script>
+</body>
+</html>
